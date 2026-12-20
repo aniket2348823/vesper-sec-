@@ -545,6 +545,9 @@ grep -rhoE 'https?://[a-zA-Z0-9._-]+/[a-zA-Z0-9/_-]{3,80}' ./apk_src/sources | s
 ### Auto-Reject Informative Filter (Avoid MASVS Checkbox Closures!)
 Do **NOT** submit standalone missing root/jailbreak detection, missing SSL pinning, lack of ProGuard obfuscation, `allowBackup="true"`, task-switcher screenshots, or intentionally public client Firebase/Maps keys without a demonstrated exploit chain. Confirm real mobile API/deep-link/WebView impact via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
+### Formal Standards Mapping (OWASP MASVS / MASTG / CWE-939)
+- **Standards**: [OWASP MASVS](https://mas.owasp.org/MASVS/), [OWASP MASTG](https://mas.owasp.org/MASTG/), [OWASP Mobile Top 10](https://owasp.org/www-project-mobile-top-10/), [CWE-939](https://cwe.mitre.org/data/definitions/939.html), [CWE-319](https://cwe.mitre.org/data/definitions/319.html), [CWE-926](https://cwe.mitre.org/data/definitions/926.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
+
 ---
 ## Worked Example & Top-Hunter Triage Edge
 

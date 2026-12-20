@@ -73,7 +73,7 @@ def queueRequests(target, wordlists):
 
 ### Limit-Overrun Race Conditions
 - **Voucher/coupon reuse**: Apply discount code simultaneously multiple times before the "used" flag is set
-- **Rate limit bypass**: Send requests simultaneously to bypass per-user rate limiting (requests arrive before counter increments)
+- **Non-atomic counter checks (bounded `<= 4` requests)**: Verify whether per-account atomic quotas/counters increment atomically under tiny synchronized bursts on owned test accounts (never run high-volume availability floods)
 - **Invitation/referral abuse**: Claim referral bonus multiple times by racing the claim endpoint
 - **Free trial abuse**: Register multiple free trials simultaneously before deduplication check
 - **File upload quota bypass**: Upload multiple files simultaneously exceeding storage quota
@@ -325,10 +325,17 @@ COMMIT;
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 Reject idempotent duplicate `200 OK` responses, cosmetic UI double-clicks, and availability flood tests. Confirm clean repeatable state divergence on a fresh test object via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: OWASP WSTG-BUSL-09, OWASP API6:2023, CWE-362 (Concurrent Execution / Race Condition), CWE-367 (TOCTOU), CVSS v4.0, Bugcrowd VRT.
-
 ### Formal Standards Mapping (OWASP WSTG-BUSL / CWE-362 / CWE-367)
+- **Standards**: [OWASP WSTG-BUSL](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/10-Business_Logic_Testing/), [OWASP API6:2023](https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/), [CWE-362](https://cwe.mitre.org/data/definitions/362.html), [CWE-367](https://cwe.mitre.org/data/definitions/367.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
+
+```sql
+-- Atomic Single-Statement Conditional Debit / Redemption (Prevents CWE-362 / CWE-367)
+UPDATE wallets
+   SET balance_cents = balance_cents - $1
+ WHERE account_id = $2
+   AND balance_cents >= $1
+RETURNING balance_cents;
+```
 
 ---
 ## Worked Example & Top-Hunter Triage Edge

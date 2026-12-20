@@ -115,12 +115,12 @@ def greeting():
 - **fp-check Handoff**: [Verified via core/poc-validator.md]
 ```
 
-## 8. Behavioral Rules & Authoritative References
+## 8. Formal Standards Mapping & Behavioral Rules
 
 1. **Benign arithmetic proof only.** Stop immediately after confirming deterministic server-side template evaluation; never execute OS commands, read host files, or establish persistence.
 2. **Always check raw HTTP (`curl`).** Never report client-side template evaluation as SSTI.
 3. **Mandatory `fp-check` handoff.** Verify via `bug-bounty-skills/core/poc-validator.md` before drafting with `bug-bounty-skills/core/report-generator.md`.
-4. **Authoritative Standards**: [OWASP WSTG-INPV-18 (Server-Side Template Injection)](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server-side_Template_Injection), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [CWE-1336](https://cwe.mitre.org/data/definitions/1336.html), [CWE-94](https://cwe.mitre.org/data/definitions/94.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document), `Bugcrowd VRT`.
+- **Standards**: [OWASP WSTG-INPV-18 (Server-Side Template Injection)](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/18-Testing_for_Server-side_Template_Injection), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [CWE-1336](https://cwe.mitre.org/data/definitions/1336.html), [CWE-94](https://cwe.mitre.org/data/definitions/94.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document), [Bugcrowd VRT](https://bugcrowd.com/vulnerability-rating-taxonomy).
 
 ---
 ## Top-Hunter Triage Edge & Duplicate-Avoidance Matrix

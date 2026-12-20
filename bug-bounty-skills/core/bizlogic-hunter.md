@@ -61,15 +61,12 @@ You are an expert business logic vulnerability hunter specializing in discoverin
 - **Coupon double-use**: Single-use enforcement with non-atomic check-and-mark — concurrent redemption requests bypass validation
 - **Follow/like/vote manipulation**: Bypass single-action-per-user limits through concurrent requests to inflate counts
 - **Turbo Intruder single-packet attack**: HTTP/2 single-connection multiplexing or HTTP/1.1 last-byte synchronization for near-simultaneous server-side processing
-- **Consistency testing**: Run race PoCs 20+ iterations, calculate success rate, document timing windows and optimal parallelism
+- **Bounded consistency verification**: Reproduce on owned sandbox test objects using minimal synchronized bursts (`<= 4` requests per check, `2` clean-state runs) — never run high-volume loops against production
 
-### Rate Limiting & Abuse Prevention Bypass
-- **IP rotation**: Rotating proxies, IPv6 rotation, cloud function-based request distribution to bypass IP-based limits
-- **Distributed requests**: Split operations across multiple accounts, sessions, or API keys to stay under per-entity limits
-- **Endpoint-specific bypasses**: Test if limits apply uniformly across equivalent endpoints (/api/v1/login vs /api/v2/login, mobile vs web APIs)
-- **Header-based bypass**: Manipulate X-Forwarded-For, X-Real-IP, X-Originating-IP, True-Client-IP to reset rate counters
-- **API key rotation**: Exploit unlimited API key generation to bypass key-based rate limiting
-- **Account rotation**: Create multiple accounts via weak registration controls or disposable email services
+### Rate-Limit & Anti-Abuse Consistency Review (Non-Disruptive Owned-Account Checks)
+- **Endpoint parity audit**: Compare rate-limit response headers (`X-RateLimit-Remaining`, `Retry-After`) across equivalent endpoints (`/api/v1/login` vs `/api/v2/login`, mobile vs web) with `<= 4 req/sec` on an owned test account
+- **Trust-boundary header check**: Verify with a single 2-request differential whether the server blindly trusts spoofable client headers (`X-Forwarded-For`, `X-Real-IP`) to key rate-limit buckets
+- **Key & quota scoping review**: Audit whether per-account quotas (e.g., invite count, trial activations, API key creation) bind to the canonical tenant/organization ID rather than disposable session cookies (never run distributed multi-proxy floods or mass account creation)
 
 ### Privilege & Role Logic
 - **Role assignment manipulation**: Add role/permission parameters to registration or profile update (`role=admin`, `is_staff=true`)
@@ -225,24 +222,30 @@ Expected secure behavior: `400 Bad Request` and `unit_price_cents` ignored.
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 Reject purely cosmetic UI glitches rejected by the backend, sub-cent rounding with no repeatable extraction, and self-admin actions crossing no billing/tenant boundary. Verify on a fresh test cart via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: OWASP WSTG-BUSL (Business Logic Testing), OWASP API6:2023 (Unrestricted Access to Sensitive Business Flows), CWE-840 (Business Logic Errors), CWE-841 (Improper Enforcement of Behavioral Workflow), CWE-799, CVSS v4.0, Bugcrowd VRT.
+### Formal Standards Mapping & State-Machine Remediation (OWASP WSTG-BUSL / ASVS 11)
+- **Standards**: [OWASP WSTG-BUSL](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/10-Business_Logic_Testing/), [OWASP API6:2023](https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [CWE-840](https://cwe.mitre.org/data/definitions/840.html), [CWE-841](https://cwe.mitre.org/data/definitions/841.html), [CWE-799](https://cwe.mitre.org/data/definitions/799.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ```typescript
-// Concrete Server-Side State-Machine & Pricing Invariant Guard (CWE-840 / CWE-841)
-const ALLOWED_TRANSITIONS: Record<OrderState, OrderState[]> = {
-  DRAFT: ["PAYMENT_PENDING", "CANCELLED"],
-  PAYMENT_PENDING: ["PAID", "CANCELLED"],
+// Server-Side State-Machine & Pricing Invariant Enforcement (CWE-840 / CWE-841)
+const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+  DRAFT: ["PENDING_PAYMENT", "CANCELLED"],
+  PENDING_PAYMENT: ["PAID", "CANCELLED"],
   PAID: ["FULFILLED", "REFUNDED"],
   FULFILLED: ["REFUNDED"],
   REFUNDED: [],
   CANCELLED: [],
 };
 
-export function assertOrderTransition(current: OrderState, next: OrderState) {
-  if (!ALLOWED_TRANSITIONS[current].includes(next)) {
-    throw new Error(`Illegal order state transition: ${current} -> ${next}`);
-  }
+export async function transitionOrder(orderId: string, orgId: string, nextState: string) {
+  return db.$transaction(async (tx) => {
+    const order = await tx.orders.findFirst({ where: { id: orderId, orgId } });
+    if (!order || !ALLOWED_TRANSITIONS[order.state]?.includes(nextState)) {
+      throw new Error(`Illegal order state transition: ${order?.state} -> ${nextState}`);
+    }
+    // Always recompute totals strictly from server-side catalog prices, never client JSON
+    const serverTotal = await computeServerCatalogTotal(tx, order.id);
+    return tx.orders.update({ where: { id: order.id }, data: { state: nextState, totalCents: serverTotal } });
+  });
 }
 ```
 
@@ -252,30 +255,6 @@ def expected_total_cents(items: list[dict], catalog: dict[str, int], max_discoun
     subtotal = sum(catalog[i["sku"]] * i["qty"] for i in items if isinstance(i["qty"], int) and i["qty"] > 0)
     discount_pct = min(max(0, items[0].get("applied_pct", 0)), max_discount_pct)
     return max(0, subtotal - (subtotal * discount_pct // 100))
-```
-
-### Formal Standards Mapping & State-Machine Remediation (OWASP WSTG-BUSL / ASVS 11)
-
-```typescript
-// Server-Side State-Machine & Pricing Invariant Enforcement (CWE-840 / CWE-841)
-const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  DRAFT: ["PENDING_PAYMENT", "CANCELLED"],
-  PENDING_PAYMENT: ["PAID", "CANCELLED"],
-  PAID: ["FULFILLED", "REFUNDED"],
-  FULFILLED: ["REFUNDED"],
-};
-
-export async function transitionOrder(orderId: string, orgId: string, nextState: string) {
-  return db.$transaction(async (tx) => {
-    const order = await tx.orders.findFirst({ where: { id: orderId, orgId } });
-    if (!order || !ALLOWED_TRANSITIONS[order.state]?.includes(nextState)) {
-      throw new Error("Invalid state transition");
-    }
-    // Always recompute totals strictly from server-side catalog prices, never client JSON
-    const serverTotal = await computeServerCatalogTotal(tx, order.id);
-    return tx.orders.update({ where: { id: order.id }, data: { state: nextState, totalCents: serverTotal } });
-  });
-}
 ```
 
 ```python

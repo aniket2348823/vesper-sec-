@@ -142,13 +142,13 @@ assert flag_incomplete_patches(GOOD_DIFF) == []
 
 ---
 
-## 7. Behavioral Rules & Authoritative References
+## 7. Formal Standards Mapping & Behavioral Rules
 
 1. **Authorized local lab only.** Never fuzz live production systems or weaponize PoCs.
 2. **Coordinate disclosure responsibly.** Follow ISO/IEC 29147 / program SLA timelines (standard 90-day window) and verify vendor patches for completeness.
 3. **Multiply value through variant analysis.** Never stop at one instance — turn every confirmed root cause into a reusable Semgrep/CodeQL query across the codebase.
 4. **Verify reachability via `fp-check`** (`bug-bounty-skills/core/poc-validator.md`) before reporting (`bug-bounty-skills/core/report-generator.md`).
-- **Standards**: ISO/IEC 29147 Vulnerability Disclosure (https://www.iso.org/standard/72311.html), ISO/IEC 30111 Vulnerability Handling (https://www.iso.org/standard/69725.html), NIST SP 800-218 SSDF (https://csrc.nist.gov/pubs/sp/800/218/final), Google OSS-Fuzz (https://google.github.io/oss-fuzz/), MITRE CWE Top 25 (https://cwe.mitre.org/top25/), OWASP ASVS (https://owasp.org/www-project-application-security-verification-standard/), FIRST CVSS v4.0 (https://www.first.org/cvss/v4.0/specification-document).
+- **Standards**: [ISO/IEC 29147](https://www.iso.org/standard/72311.html), [ISO/IEC 30111](https://www.iso.org/standard/69725.html), [NIST SP 800-218 SSDF](https://csrc.nist.gov/pubs/sp/800/218/final), [Google OSS-Fuzz](https://google.github.io/oss-fuzz/), [MITRE CWE Top 25](https://cwe.mitre.org/top25/), [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ---
 ## Top-Hunter Triage Edge & Duplicate-Avoidance Matrix

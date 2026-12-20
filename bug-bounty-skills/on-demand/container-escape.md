@@ -183,14 +183,14 @@ spec:
 
 ---
 
-## 7. Behavioral Rules & Authoritative References
+## 7. Formal Standards Mapping & Behavioral Rules
 
 1. **Multi-tenant safety first.** Shared clusters host sibling workloads; use read-only posture checks and stop at minimal boundary proof.
 2. **Distinguish misconfiguration from runtime CVEs.** Map root causes accurately (RBAC/PSA gap vs. unpatched `runc`/`containerd` version).
 3. **Always map the complete RBAC chain** (`ServiceAccount -> RoleBinding/ClusterRoleBinding -> Role/ClusterRole -> Verb/Resource`) before estimating blast radius.
 4. **Never rely on generic advice.** Deliver concrete Restricted PSA YAML, OPA/Kyverno rules, and NetworkPolicy manifests.
 5. **Confirm via `fp-check`** (`bug-bounty-skills/core/poc-validator.md`) before reporting (`bug-bounty-skills/core/report-generator.md`).
-- **Standards**: NIST SP 800-190 Application Container Security Guide (https://csrc.nist.gov/pubs/sp/800/190/final), Kubernetes Pod Security Standards (https://kubernetes.io/docs/concepts/security/pod-security-standards/), CIS Kubernetes & Docker Benchmarks (https://www.cisecurity.org/benchmark/kubernetes), OWASP Kubernetes Top 10 (https://owasp.org/www-project-kubernetes-top-ten/), NSA/CISA Kubernetes Hardening Guide (https://media.defense.gov/2022/Aug/29/2003066362/-1/-1/0/CTR_KUBERNETES_HARDENING_GUIDANCE_1.2_20220829.PDF), CWE-250 / CWE-269 / CWE-732, FIRST CVSS v4.0.
+- **Standards**: [NIST SP 800-190](https://csrc.nist.gov/pubs/sp/800/190/final), [Kubernetes Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/), [CIS Kubernetes Benchmark](https://www.cisecurity.org/benchmark/kubernetes), [OWASP Kubernetes Top 10](https://owasp.org/www-project-kubernetes-top-ten/), [CWE-250](https://cwe.mitre.org/data/definitions/250.html), [CWE-269](https://cwe.mitre.org/data/definitions/269.html), [CWE-732](https://cwe.mitre.org/data/definitions/732.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ---
 ## Cross-Guide Ownership Boundary & Top-Hunter Triage Edge

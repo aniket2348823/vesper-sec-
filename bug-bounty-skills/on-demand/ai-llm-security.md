@@ -230,8 +230,8 @@ Expected (Secure): Zero chunks returned from TestOrgA; vector query filters stri
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 Discard pure hallucinations, tone/safety jailbreaks, and secret-free prompt leaks. Confirm deterministic cross-tenant leakage or unauthorized tool invocation via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: OWASP Top 10 for LLM Applications (2025 — LLM01, LLM02, LLM05, LLM06), MITRE ATLAS, NIST AI RMF 1.0 (AI 100-1), CWE-77, CWE-285, CWE-79, CVSS v4.0.
+### Formal Standards Mapping & Defensive Agent Guardrails (OWASP LLM Top 10 2025 / NIST AI RMF)
+- **Standards**: [OWASP Top 10 for LLM Applications](https://owasp.org/www-project-top-10-for-large-language-model-applications/), [MITRE ATLAS](https://atlas.mitre.org/), [NIST AI RMF 1.0](https://www.nist.gov/itl/ai-risk-management-framework), [CWE-77](https://cwe.mitre.org/data/definitions/77.html), [CWE-285](https://cwe.mitre.org/data/definitions/285.html), [CWE-79](https://cwe.mitre.org/data/definitions/79.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ```typescript
 // Concrete Server-Side RAG Tenant-Isolation & Tool-Boundary Guard (OWASP LLM02 / LLM06)
@@ -243,6 +243,13 @@ export async function retrieveTenantDocs(queryEmbedding: number[], auth: Verifie
     topK: 8,
   });
 }
+
+export function assertSafeToolCall(toolName: string, userApproved: boolean) {
+  const PRIVILEGED_TOOLS = new Set(["send_email", "delete_record", "update_billing", "grant_role"]);
+  if (PRIVILEGED_TOOLS.has(toolName) && !userApproved) {
+    throw new Error(`Tool ${toolName} blocked: explicit human-in-the-loop confirmation required`);
+  }
+}
 ```
 
 ```python
@@ -251,29 +258,6 @@ import re
 IMG_RE = re.compile(r"!\[[^\]]*\]\((https?://[^)]+)\)")
 def strip_untrusted_markdown_images(md: str, allowed_host: str = "cdn.example.com") -> str:
     return IMG_RE.sub(lambda m: m.group(0) if allowed_host in m.group(1) else "[image removed]", md)
-```
-
-### Formal Standards Mapping & Defensive Agent Guardrails (OWASP LLM Top 10 2025 / NIST AI RMF)
-
-```python
-# Server-Side RAG Tenant Isolation & Tool-Call Authorization Guard (Prevents LLM02 & LLM06)
-def query_rag_for_user(auth_ctx, user_query: str, vector_db):
-    # Enforce authenticated tenant filter at the vector-DB query layer — NEVER trust LLM-generated org_id
-    return vector_db.search(
-        query=user_query,
-        metadata_filter={"organization_id": auth_ctx.organization_id, "visibility": {"$in": auth_ctx.allowed_scopes}},
-        top_k=5,
-    )
-```
-
-```typescript
-// Safe AI Output Rendering & Tool Confirmation Gate (Prevents LLM05 & LLM06)
-export function assertSafeToolCall(toolName: string, userApproved: boolean) {
-  const PRIVILEGED_TOOLS = new Set(["send_email", "delete_record", "update_billing", "grant_role"]);
-  if (PRIVILEGED_TOOLS.has(toolName) && !userApproved) {
-    throw new Error(`Tool ${toolName} blocked: explicit human-in-the-loop confirmation required`);
-  }
-}
 ```
 
 ---

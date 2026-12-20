@@ -150,7 +150,7 @@ function transfer(address to, uint256 amount) external {
     require(tx.origin == owner);  // Phishing attack: trick owner into calling attacker contract
 }
 
-// VULNERABLE: ERC-2771 forwarder trust (CVE-2023-34459)
+// VULNERABLE: ERC-2771 forwarder trust (reference advisory: https://nvd.nist.gov/vuln/detail/CVE-2023-34459)
 // If contract trusts a forwarder, attacker can append arbitrary msg.sender
 function _msgSender() internal view returns (address sender) {
     if (msg.sender == trustedForwarder && msg.data.length >= 20) {
@@ -421,10 +421,18 @@ forge test -vvv --match-contract InvariantTest
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 Reject gas optimizations, compiler-version nitpicks, raw Slither informational hits, excluded centralization risks, and already-disclosed audit items. Confirm every Immunefi/contest finding with a deterministic passing `forge test` proof via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: Smart Contract Weakness Classification (SWC Registry), OWASP Smart Contract Top 10 (2025), Trail of Bits `building-secure-contracts` & `entry-point-analyzer`, Immunefi Vulnerability Severity Classification System v2.3, EIP-712 / ERC-4626, CWE-841, CWE-682.
-
 ### Formal Standards Mapping (OWASP Smart Contract Top 10 / SWC Registry / Immunefi)
+- **Standards**: [OWASP Smart Contract Top 10](https://owasp.org/www-project-smart-contract-top-10/), [SWC Registry](https://swcregistry.io/), [Immunefi Severity Classification](https://immunefi.com/immunefi-vulnerability-severity-classification-system-v2-3/), [Trail of Bits Building Secure Contracts](https://github.com/crytic/building-secure-contracts), [EIP-712](https://eips.ethereum.org/EIPS/eip-712), [ERC-4626](https://eips.ethereum.org/EIPS/eip-4626), [CWE-841](https://cwe.mitre.org/data/definitions/841.html), [CWE-682](https://cwe.mitre.org/data/definitions/682.html).
+
+```solidity
+// Concrete Checks-Effects-Interactions & ReentrancyGuard Pattern (SWC-107 / CWE-841)
+function withdraw(uint256 amount) external nonReentrant {
+    require(balances[msg.sender] >= amount, "insufficient");
+    balances[msg.sender] -= amount; // Effect BEFORE external interaction
+    (bool ok, ) = msg.sender.call{value: amount}("");
+    require(ok, "transfer failed");
+}
+```
 
 ---
 ## Worked Example & Top-Hunter Triage Edge

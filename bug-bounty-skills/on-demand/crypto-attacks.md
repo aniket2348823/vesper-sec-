@@ -216,7 +216,7 @@ for timestamp in range(start_time - 60, start_time + 60):
 - ECDSA requires a unique random nonce k per signature
 - If k is reused → private key is trivially recoverable
 - If k has even a few bits of bias → private key is recoverable via lattice attack
-- **CVE-2024-31497** (PuTTY): Biased ECDSA nonce generation → private key recovery from ~60 signatures
+- **[CVE-2024-31497](https://nvd.nist.gov/vuln/detail/CVE-2024-31497)** (PuTTY): Biased ECDSA nonce generation → private key recovery from ~60 signatures (verify affected PuTTY version passively via NVD)
 
 #### Exploitation
 ```python
@@ -367,10 +367,20 @@ for tok in ["replace_with_owned_test_token_1", "replace_with_owned_test_token_2"
 - **Remediation**: Enforce `>= 128-bit` CSPRNG tokens, AEAD (`AES-GCM` / `ChaCha20-Poly1305`), constant-time `HMAC-SHA256` verification (`timingSafeEqual` / `hmac.compare_digest`), and `Argon2id`/`bcrypt` password KDFs.
 - **Mandatory Handoff**: Confirm practical predictability or integrity failure via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: NIST SP 800-38D (AES-GCM), NIST SP 800-90A (CSPRNG), OWASP Cryptographic Storage Cheat Sheet, OWASP ASVS V6, CWE-327, CWE-330 (Insufficient Randomness), CWE-208 (Timing Channel), CWE-347, CVSS v4.0.
-
 ### Formal Standards Mapping & AEAD Remediation (NIST SP 800-38D / OWASP ASVS 6)
+- **Standards**: [NIST SP 800-38D (AES-GCM)](https://csrc.nist.gov/pubs/sp/800/38d/final), [NIST SP 800-90A (CSPRNG)](https://csrc.nist.gov/pubs/sp/800/90a/r1/final), [OWASP Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [CWE-327](https://cwe.mitre.org/data/definitions/327.html), [CWE-330](https://cwe.mitre.org/data/definitions/330.html), [CWE-208](https://cwe.mitre.org/data/definitions/208.html), [CWE-347](https://cwe.mitre.org/data/definitions/347.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
+
+```python
+# Constant-Time HMAC Verification & CSPRNG Token Generation (CWE-208 / CWE-330)
+import hmac, hashlib, secrets
+
+def generate_secure_token() -> str:
+    return secrets.token_urlsafe(32)  # 256 bits of CSPRNG entropy
+
+def verify_webhook_sig(secret: bytes, body: bytes, provided_hex: str) -> bool:
+    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, provided_hex)
+```
 
 ---
 ## Worked Example & Top-Hunter Triage Edge

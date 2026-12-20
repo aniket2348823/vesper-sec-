@@ -153,13 +153,13 @@ def verify_and_load_dto(raw_bytes: bytes, signature_hex: str, secret: bytes) -> 
 
 ---
 
-## 7. Behavioral Rules & Authoritative References
+## 7. Formal Standards Mapping & Behavioral Rules
 
 1. **Signature & MAC checks first.** Never flag properly signed/encrypted blobs as deserialization bugs without proving missing integrity protection or reachable unsafe parsing.
 2. **Stop at safe sink/surface proof.** Never generate RCE gadget payloads or execute commands on live systems.
 3. **Inspect ML & background-queue surfaces.** Check Celery, Redis, Kafka, and `.pkl`/`.pt` model loaders in addition to HTTP cookies.
 4. **Confirm via `fp-check`** (`bug-bounty-skills/core/poc-validator.md`) before reporting (`bug-bounty-skills/core/report-generator.md`).
-- **Standards**: OWASP Deserialization Cheat Sheet (https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html), OWASP Top 10 A08:2021 (https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/), OWASP ASVS v4.0 V5.5 (https://owasp.org/www-project-application-security-verification-standard/), OpenJDK JEP 290 / JEP 415 (https://openjdk.org/jeps/415), CWE-502 (https://cwe.mitre.org/data/definitions/502.html), FIRST CVSS v4.0.
+- **Standards**: [OWASP Deserialization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html), [OWASP Top 10 A08:2021](https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [OpenJDK JEP 415](https://openjdk.org/jeps/415), [CWE-502](https://cwe.mitre.org/data/definitions/502.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ---
 ## Top-Hunter Triage Edge & Duplicate-Avoidance Matrix

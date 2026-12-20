@@ -334,14 +334,10 @@ sqlite3 "%APPDATA%\TargetApp\data.db" "SELECT * FROM credentials;"
 type "%APPDATA%\TargetApp\config.ini"
 type "%APPDATA%\TargetApp\settings.json"
 
-# Windows Credential Manager
+# Windows Credential Manager (inspect owned local test-account entries only)
 cmdkey /list
-# Or: PowerShell — enumerate saved credentials
-[CredentialManager]::EnumerateCredentials()
-
-# DPAPI blobs — extract master keys and decrypt
-mimikatz "dpapi::cred /in:%APPDATA%\Microsoft\Credentials\<GUID>"
-# DPAPI blobs can store: passwords, certificates, WiFi keys, browser cookies
+# Note: Verify whether application secrets rely on user-scoped DPAPI vs OS Credential Guard / server-issued short-lived tokens;
+# never run credential-dumping tools against non-owned hosts or accounts.
 
 # Browser-embedded app data (Electron, CEF)
 # Check: %LOCALAPPDATA%\TargetApp\User Data\Default\
@@ -505,16 +501,19 @@ mimikatz "dpapi::cred /in:%APPDATA%\Microsoft\Credentials\<GUID>"
 - **Anti-debug bypass**: ScyllaHide, TitanHide, SharpOD
 - **DLL hijacking**: Robber, Spartacus, Process Monitor
 - **IPC**: PipeList (Sysinternals), OleViewDotNet, RpcView
-- **Credential extraction**: Mimikatz (DPAPI), cmdkey, CredentialManager
+- **Credential storage audit**: `cmdkey /list`, local config inspection, OS keychain/DPAPI scope review (on owned test profiles only)
 
 ## Relevant CVEs & Research
-- **CVE-2023-44402**: Electron contextIsolation bypass (< v27.0.0)
-- **CVE-2023-29198**: Electron context isolation bypass via nested arrays
-- **CVE-2024-27268**: Electron webFrame.executeJavaScript bypass
-- **CVE-2020-1147**: .NET Core / Framework remote code execution via XML deserialization
-- **CVE-2024-39463**: Electron autoUpdater signature validation bypass
-- **OWASP**: Thick Client Application Security Verification Standard
-- **PortSwigger**: Desktop Application Testing methodology
+> Verify affected desktop/Electron/.NET versions directly against NVD before reporting.
+
+- **[CVE-2023-44402](https://nvd.nist.gov/vuln/detail/CVE-2023-44402)**: Electron `contextIsolation` bypass (< v27.0.0)
+- **[CVE-2023-29198](https://nvd.nist.gov/vuln/detail/CVE-2023-29198)**: Electron context isolation bypass via nested arrays
+- **[CVE-2024-27268](https://nvd.nist.gov/vuln/detail/CVE-2024-27268)**: Electron `webFrame.executeJavaScript` bypass
+- **[CVE-2020-1147](https://nvd.nist.gov/vuln/detail/CVE-2020-1147)**: .NET Core / Framework XML deserialization flaw
+- **[CVE-2024-39463](https://nvd.nist.gov/vuln/detail/CVE-2024-39463)**: Electron autoUpdater signature validation bypass
+- **[CVE-2021-44228](https://nvd.nist.gov/vuln/detail/CVE-2021-44228)**: Apache Log4j2 JNDI lookup injection in Java thick clients
+- **OWASP**: Thick Client Application Security Verification guidance
+- **Electron Security Checklist**: [Official Electron Security Docs](https://www.electronjs.org/docs/latest/tutorial/security)
 
 ---
 
@@ -543,6 +542,9 @@ grep -rnE 'nodeIntegration|contextIsolation|webSecurity|openExternal|ipcMain\.ha
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 - **Trust-Boundary Rule**: Local-only binary patching/memory editing requiring the attacker to already have local code execution on the victim's OS is almost always **Out of Scope**! Focus on **remote-to-local triggers** (crafted link/custom URI scheme, untrusted remote content/XSS -> IPC/preload boundary, unsigned auto-updater).
 - **Mandatory Handoff**: Confirm cleanly on an isolated test machine via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
+
+### Formal Standards Mapping (OWASP ASVS / Electron Security Checklist / CWE-693)
+- **Standards**: [Electron Security Checklist](https://www.electronjs.org/docs/latest/tutorial/security), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [NIST SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final), [CWE-693](https://cwe.mitre.org/data/definitions/693.html), [CWE-427](https://cwe.mitre.org/data/definitions/427.html), [CWE-502](https://cwe.mitre.org/data/definitions/502.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ---
 ## Worked Example & Top-Hunter Triage Edge

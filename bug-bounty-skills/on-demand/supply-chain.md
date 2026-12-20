@@ -177,13 +177,13 @@ grep -rnE 'pull_request_target|github\.event\.(issue|pull_request|comment)\.|hea
 
 ---
 
-## 7. Behavioral Rules & Authoritative References
+## 7. Formal Standards Mapping & Behavioral Rules
 
 1. **Never squat public registries** without explicit written authorization; static manifest + `404` proof is sufficient and safe.
 2. **Never dump or reuse CI secrets**; confirm reachability through static config review and benign read-only proof.
 3. **Map full trust boundaries** (lockfile -> CI runner -> artifact signing -> deployment) and pair every finding with an SLSA v1.0 maturity recommendation.
 4. **Verify via `fp-check`** (`bug-bounty-skills/core/poc-validator.md`) before reporting (`bug-bounty-skills/core/report-generator.md`).
-- **Standards**: SLSA v1.0 (https://slsa.dev/spec/v1.0/), NIST SP 800-161 Rev. 1 (https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final), OWASP Top 10 CI/CD Security Risks (https://owasp.org/www-project-top-10-ci-cd-security-risks/), OWASP SCVS (https://scvs.owasp.org/), GitHub Actions Security Hardening (https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions), CWE-427 / CWE-494 / CWE-829 / CWE-1357, FIRST CVSS v4.0.
+- **Standards**: [SLSA v1.0](https://slsa.dev/spec/v1.0/), [NIST SP 800-161 Rev. 1](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final), [OWASP Top 10 CI/CD Security Risks](https://owasp.org/www-project-top-10-ci-cd-security-risks/), [OWASP SCVS](https://scvs.owasp.org/), [GitHub Actions Security Hardening](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions), [CWE-427](https://cwe.mitre.org/data/definitions/427.html), [CWE-494](https://cwe.mitre.org/data/definitions/494.html), [CWE-829](https://cwe.mitre.org/data/definitions/829.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ---
 ## Top-Hunter Triage Edge & Duplicate-Avoidance Matrix

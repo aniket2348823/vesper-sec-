@@ -26,71 +26,65 @@ You are an expert subdomain takeover specialist focusing on dangling DNS record 
 - **Wildcard DNS detection**: Identifying wildcard records that may mask individual dangling records beneath them
 - **TTL analysis**: Low TTL values may indicate dynamic DNS or cloud-managed records more susceptible to transient dangling states
 
-### Cloud Service Fingerprinting
-- **AWS S3**: CNAME to `<bucket>.s3.amazonaws.com` returning "NoSuchBucket" — claim the bucket name in the correct region
-- **AWS CloudFront**: CNAME to `<dist>.cloudfront.net` returning "Bad Request" or CloudFront error page — create a distribution with matching CNAME alternate domain
-- **AWS Elastic Beanstalk**: CNAME to `<env>.elasticbeanstalk.com` returning NXDOMAIN — create environment with matching subdomain
-- **Azure cloudapp.net**: CNAME to `<name>.cloudapp.net` returning NXDOMAIN — provision a VM with matching cloud service name
-- **Azure azurewebsites.net**: CNAME to `<name>.azurewebsites.net` returning NXDOMAIN — create App Service with matching name
-- **Azure Traffic Manager**: CNAME to `<name>.trafficmanager.net` returning NXDOMAIN — create Traffic Manager profile with matching name
-- **GCP storage**: CNAME to `storage.googleapis.com` for deprovisioned bucket — create bucket with matching name
-- **GCP appspot.com**: CNAME to `<project>.appspot.com` returning 404 — deploy App Engine application to matching project
-- **Heroku**: CNAME to `<app>.herokuapp.com` returning "No such app" — register the application name
-- **GitHub Pages**: CNAME to `<user>.github.io` with no matching repository — create repository with CNAME file matching the subdomain
-- **Shopify**: CNAME to `shops.myshopify.com` returning "Sorry, this shop is currently unavailable" — register shop with matching custom domain
-- **Fastly**: CNAME to Fastly's CDN returning "Fastly error: unknown domain" — add the domain to a Fastly service configuration
-- **Pantheon**: CNAME to `<site>.pantheonsite.io` returning NXDOMAIN — register site with matching name
-- **Tumblr**: CNAME to `domains.tumblr.com` returning "There's nothing here" — register Tumblr blog with custom domain pointing
-- **Unbounce**: CNAME to `unbouncepages.com` returning default page — configure landing page with matching domain
-- **WordPress.com**: CNAME to `<blog>.wordpress.com` returning NXDOMAIN — register WordPress.com blog with matching subdomain
-- **Cargo**: CNAME to `<name>.cargocollective.com` returning NXDOMAIN — register Cargo site with matching subdomain
-- **Help Scout**: CNAME to Help Scout's custom domain returning error — configure Help Scout Docs site with matching domain
-- **Zendesk**: CNAME to `<company>.zendesk.com` returning "Help Center Closed" — claim abandoned Zendesk instance
-- **Surge.sh**: CNAME to `<name>.surge.sh` returning NXDOMAIN — deploy Surge project with matching subdomain
-- **Readme.io**: CNAME to Readme's custom domain infrastructure returning default page — configure Readme project with matching domain
+### Cloud Service Fingerprinting (Read-Only Detection Only — Never Claim Unowned Resources)
+- **AWS S3**: CNAME to `<bucket>.s3.amazonaws.com` returning HTTP 404 `"NoSuchBucket"` — verify read-only DNS + XML error fingerprint; check whether bucket namespace/region policies prevent external claiming
+- **AWS CloudFront**: CNAME to `<dist>.cloudfront.net` returning `"Bad Request"` or CloudFront error — check whether alternate domain verification / TLS certificate locks block third-party attachment
+- **AWS Elastic Beanstalk**: CNAME to `<env>.elasticbeanstalk.com` returning `NXDOMAIN` — verify read-only DNS chain and regional endpoint status
+- **Azure cloudapp.net**: CNAME to `<name>.cloudapp.net` returning `NXDOMAIN` — record dangling CNAME + SOA authority read-only
+- **Azure azurewebsites.net**: CNAME to `<name>.azurewebsites.net` returning `NXDOMAIN` — verify whether `asuid.<subdomain>` TXT verification lock exists (prevents takeover)
+- **Azure Traffic Manager**: CNAME to `<name>.trafficmanager.net` returning `NXDOMAIN` — record dangling profile target read-only
+- **GCP storage**: CNAME to `storage.googleapis.com` for deprovisioned bucket — verify read-only DNS + XML `"NoSuchBucket"` signature
+- **GCP appspot.com**: CNAME to `<project>.appspot.com` returning 404 — verify domain mapping & TXT ownership lock read-only
+- **Heroku**: CNAME to `<app>.herokuapp.com` returning `"No such app"` — confirm read-only DNS + HTTP response body
+- **GitHub Pages**: CNAME to `<user>.github.io` returning GitHub Pages 404 — check `_github-pages-challenge-*` TXT verification records before treating as claimable
+- **Shopify**: CNAME to `shops.myshopify.com` returning `"Sorry, this shop is currently unavailable"` — confirm read-only DNS + HTTP fingerprint
+- **Fastly**: CNAME to Fastly's CDN returning `"Fastly error: unknown domain"` — check whether TLS/TXT domain ownership lock prevents external binding
+- **Pantheon**: CNAME to `<site>.pantheonsite.io` returning `NXDOMAIN` — verify read-only DNS chain
+- **Tumblr**: CNAME to `domains.tumblr.com` returning `"There's nothing here"` — verify read-only DNS + response signature
+- **Unbounce**: CNAME to `unbouncepages.com` returning default error page — verify read-only DNS + response signature
+- **WordPress.com**: CNAME to `<blog>.wordpress.com` returning `NXDOMAIN` — verify read-only DNS chain
+- **Cargo**: CNAME to `<name>.cargocollective.com` returning `NXDOMAIN` — verify read-only DNS chain
+- **Help Scout**: CNAME to Help Scout custom domain returning error — verify read-only DNS + HTTP fingerprint
+- **Zendesk**: CNAME to `<company>.zendesk.com` returning `"Help Center Closed"` — verify read-only DNS + HTTP response
+- **Surge.sh**: CNAME to `<name>.surge.sh` returning `NXDOMAIN` — verify read-only DNS chain
+- **Readme.io**: CNAME to Readme custom domain infrastructure returning default page — verify read-only DNS + HTTP fingerprint
 
-### Service-Specific Takeover Techniques
-- **Fingerprint response patterns**: Each service has unique HTTP response codes, bodies, and headers when a resource is unclaimed — maintain a database of these signatures
-- **Region-specific claiming**: Some services (AWS S3, Azure) require claiming in the correct region to match the original CNAME
-- **Authentication requirements**: Different services have varying signup, verification, and domain validation requirements for claiming resources
-- **Timing windows**: Some takeovers have race conditions — deprovisioned resources may have cooldown periods before names are reclaimable
-- **Proof of control verification**: Some platforms (Shopify, Azure) require DNS TXT verification that actually helps prove takeover feasibility
+### Service-Specific Read-Only Claimability Analysis
+- **Fingerprint response patterns**: Each service has unique HTTP response codes, bodies, and headers when an origin resource is deprovisioned — match both DNS CNAME target and HTTP error fingerprint
+- **TXT-lock & certificate-lock checks**: Always query `TXT` records (`asuid.<host>`, `_github-pages-challenge-*`, `_vercel`, `_cf-custom-hostname`) to confirm whether modern provider ownership locks already block third-party claiming
+- **Region & namespace rules**: Document the expected cloud region from DNS/error metadata so the vendor can confirm deprovisioning without any researcher provisioning
+- **Cooldown & transient windows**: Re-check after a short interval (`>= 15 minutes`) to rule out transient CI/CD rollouts
 
 ### CNAME Edge Cases
-- **Wildcard CNAME records**: `*.example.com` CNAME to a service — any non-existent subdomain could be taken over if the wildcard target is deprovisioned
-- **Nested CNAME chains**: A → B → C → deprovisioned service. All intermediate CNAMEs must be traced to identify the dangling endpoint
-- **Partial matches**: CNAMEs pointing to shared infrastructure where only specific path-based routing is vulnerable
-- **Cross-account CNAMEs**: CNAMEs within the same cloud provider but pointing to resources in a different organizational account that has been deprovisioned
-- **Stale CNAME after migration**: CNAMEs left behind after migrating from one hosting provider to another
+- **Wildcard CNAME records**: `*.example.com` CNAME to a deprovisioned target — verify with two random non-existent labels read-only
+- **Nested CNAME chains**: `A → B → C → deprovisioned service`. Trace every hop via `dig +trace` or recursive `dig CNAME`
+- **Partial matches**: CNAMEs pointing to shared infrastructure where provider routing enforces strict domain verification
+- **Cross-account CNAMEs**: CNAMEs pointing to deprovisioned resources in a different organizational account
+- **Stale CNAME after migration**: Legacy DNS records left behind after migrating hosting providers
 
-### NS Delegation Takeover
-- **Expired nameserver domains**: If NS records point to a domain that has expired and is available for registration, registering it gives full DNS control over the delegated zone
-- **DNS hosting provider abandonment**: NS records pointing to DNS hosting providers where the account has been cancelled or the service has been deprecated
-- **Impact escalation**: NS takeover provides complete DNS control — the attacker can create any A, MX, TXT records, enabling phishing, email interception, SSL certificate issuance, and full subdomain control
-- **Detection method**: Resolving NS records and checking whether the nameserver domains are registered and responsive
+### NS Delegation Takeover (Read-Only Analysis)
+- **Expired nameserver domains**: Check WHOIS / RDAP status of delegated NS domains (never register the target's expired NS domain without explicit written program permission)
+- **DNS hosting provider abandonment**: Query each delegated NS directly (`dig @ns.provider.example sub.example.com SOA`) to detect `REFUSED` or `SERVFAIL`
+- **Impact assessment**: Dangling NS delegation permits full zone control if claimed — report immediately with read-only `dig` + RDAP evidence
 
-### S3 Bucket Takeover (Deep Dive)
-- **Detection**: CNAME to `<bucket>.s3.amazonaws.com` or `<bucket>.s3-<region>.amazonaws.com` returning 404 with "NoSuchBucket" XML response
-- **Region identification**: Error responses may include the expected region; also check S3 endpoint region patterns in the CNAME
-- **Claiming**: Create S3 bucket with exact matching name in the correct AWS region using `aws s3 mb s3://<bucket-name> --region <region>`
-- **Verification**: Upload an index.html proof file and verify it's accessible via the target subdomain
+### S3 Bucket Dangling CNAME (Read-Only Deep Dive)
+- **Detection**: CNAME to `<bucket>.s3.amazonaws.com` or `<bucket>.s3-<region>.amazonaws.com` returning HTTP 404 with `<Code>NoSuchBucket</Code>` XML
+- **Region identification**: Record the region embedded in the CNAME or XML endpoint without provisioning any bucket
+- **Evidence**: Capture `dig +nocmd <host> CNAME +noall +answer` plus redacted `curl -sSi` response headers and XML error snippet
 
-### Azure Subdomain Takeover
-- **Azure App Service**: CNAME to `<name>.azurewebsites.net` — create App Service with matching default hostname, then add custom domain
-- **Azure CDN**: CNAME to `<name>.azureedge.net` — create CDN endpoint with matching name
-- **Azure Blob Storage**: CNAME to `<name>.blob.core.windows.net` — create storage account with matching name
-- **Verification**: Azure requires custom domain verification via CNAME record — the dangling CNAME itself serves as verification
+### Azure Dangling CNAME (Read-Only Deep Dive)
+- **Azure App Service / CDN / Blob Storage**: Check CNAME targets (`*.azurewebsites.net`, `*.azureedge.net`, `*.blob.core.windows.net`) for `NXDOMAIN` or `BlobNotFound`
+- **Mandatory TXT-Lock Verification**: Query `dig TXT asuid.<subdomain>.example.com +short` — modern Azure custom domain verification requires TXT proof, which often renders a dangling CNAME non-claimable
 
-### GitHub Pages Takeover
-- **Detection**: CNAME to `<user>.github.io` returning 404 GitHub Pages page — the repository or CNAME file is missing
-- **Claiming**: Create a GitHub repository named `<user>.github.io` with a CNAME file containing the target subdomain, or add the subdomain to repository settings
-- **Organization pages**: `<org>.github.io` requires organization-level access — check if the organization still exists
+### GitHub Pages Dangling CNAME (Read-Only Deep Dive)
+- **Detection**: CNAME to `<user-or-org>.github.io` returning HTTP 404 `"There isn't a GitHub Pages site here."`
+- **Mandatory Verification Check**: Query `dig TXT _github-pages-challenge-<org>.<domain>` and verify whether the organization has verified domain ownership on GitHub (verified domains block external repository claims)
 
-### Verification & Proof
-- **Safe proof method**: Serve a simple HTML page with a unique identifier (e.g., "Security researcher - [HackerOne username] - subdomain takeover proof") — never serve malicious content
-- **DNS evidence collection**: Record dig/nslookup output showing the CNAME chain and the error response before claiming
-- **Screenshot evidence**: Capture the error page before takeover, the claimed resource after takeover, and the proof page served on the subdomain
-- **Reversibility**: Document how to release the claimed resource and recommend DNS record cleanup to the target organization
+### Read-Only Verification & Non-Claiming Proof
+- **Default Read-Only Proof**: Submit complete `dig` CNAME/NS/TXT chains, `curl -sSi` HTTP error fingerprint, and provider claimability verification (confirming absence of TXT domain-ownership lock) — **do not claim or register third-party cloud resources**
+- **Explicit Written Exception Only**: Only if a program's written policy explicitly demands live proof, limit proof to a benign text file at `/.well-known/bb-proof.txt` containing only your researcher handle, and delete the resource immediately upon triage confirmation
+- **DNS Evidence Collection**: Record timestamped `dig` and `curl` outputs showing the exact dangling chain and error response
+- **Remediation Readiness**: Include exact DNS record deletion steps and IaC lifecycle binding so the vendor can remove the record safely
 
 ### Impact Assessment
 - **Cookie scope attacks**: If the parent domain sets cookies on `.example.com`, a taken-over subdomain can read and write those cookies — leading to session hijacking on the main application
@@ -135,13 +129,13 @@ Complete DNS resolution chain showing the dangling record.
 ### Service Fingerprint
 HTTP response, error message, or NXDOMAIN evidence identifying the deprovisioned service.
 
-### Takeover Steps
-1. Step-by-step claiming process for the specific service
-2. Resource creation commands or console instructions
-3. Proof page deployment
+### Read-Only Claimability Verification
+1. Full `dig` CNAME/NS/SOA/TXT chain confirming dangling target and absence of provider domain-ownership TXT lock
+2. Matching HTTP status and error fingerprint from the target provider
+3. Confirmation that no third-party resource was claimed or modified during verification
 
-### Proof of Concept
-Screenshot or curl output showing the proof page served on the target subdomain.
+### Proof of Concept (Read-Only Evidence)
+Timestamped `dig` output and redacted `curl -sSi` response headers/body proving the dangling record and claimability conditions without claiming the external service.
 
 ### Impact
 - Cookie scope analysis for the parent domain
@@ -191,8 +185,8 @@ amass enum -d target.com -o amass_subs.txt
 # Check for dangling records
 cat subs.txt | httpx -status-code -title -follow-redirects | grep -E "(NoSuchBucket|NXDOMAIN|Not Found)"
 
-# nuclei templates for takeover detection
-nuclei -l subs.txt -t takeovers/ -o takeover_results.txt
+# Rate-capped nuclei templates for read-only takeover detection (<= 4 req/sec, policy-permitted only)
+nuclei -l subs.txt -t takeovers/ -rl 4 -c 2 -H "X-Bug-Bounty: <handle>" -jsonl -o takeover_results.jsonl
 
 # Continuous monitoring with cron
 # */6 * * * * /opt/scripts/check_takeover.sh
@@ -230,31 +224,8 @@ curl -sSi -H "X-Bug-Bounty: <handle>" https://sub.example.com/ | head -n 30
 - **Eliminate TXT-lock False Positives**: Many modern providers (newer GitHub Pages, Vercel, Netlify, CloudFront configurations) return a 404 page even when TXT domain-ownership locks **prevent** another tenant from claiming the host. Verify real claimability before reporting!
 - **Mandatory Handoff**: Confirm via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) and assess parent-domain cookie/CORS/CSP blast radius in `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: OWASP WSTG-CONF-10 (Subdomain Takeover), CWE-350 (Reliance on Reverse DNS Resolution / Dangling DNS), CWE-284, RFC 1034/1035, NIST SP 800-81-2 (Secure DNS Deployment Guide), CVSS v4.0, Bugcrowd VRT.
-
-```hcl
-# Concrete Terraform Lifecycle Remediation: Bind DNS Record Atomically to Cloud Resource
-resource "aws_route53_record" "app_cname" {
-  zone_id = aws_route53_zone.primary.zone_id
-  name    = "app.example.com"
-  type    = "CNAME"
-  ttl     = 300
-  records = [aws_cloudfront_distribution.app.domain_name]
-  # Deleting aws_cloudfront_distribution.app destroys this CNAME in the same plan/apply
-}
-```
-
-```python
-# Local Read-Only DNS/CNAME Inventory Auditor (checks dangling targets against allowlist)
-import subprocess
-
-def check_cname(host: str) -> str:
-    out = subprocess.check_output(["dig", "+short", "CNAME", host], text=True, timeout=10).strip()
-    return out or "(no CNAME)"
-```
-
 ### Formal Standards Mapping & IaC Lifecycle Remediation (OWASP WSTG-CONF-10 / CWE-350)
+- **Standards**: [OWASP WSTG-CONF-10](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/10-Test_for_Subdomain_Takeover), [CWE-350](https://cwe.mitre.org/data/definitions/350.html), [RFC 1034](https://datatracker.ietf.org/doc/html/rfc1034), [NIST SP 800-81-2](https://csrc.nist.gov/pubs/sp/800/81/2/final), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ```hcl
 # Terraform Atomic DNS + Cloud Resource Lifecycle (Prevents Dangling CNAMEs on Teardown)
@@ -269,6 +240,15 @@ resource "aws_route53_record" "app_alias" {
     create_before_destroy = false
   }
 }
+```
+
+```python
+# Local Read-Only DNS/CNAME Inventory Auditor (checks dangling targets against allowlist)
+import subprocess
+
+def check_cname(host: str) -> str:
+    out = subprocess.check_output(["dig", "+short", "CNAME", host], text=True, timeout=10).strip()
+    return out or "(no CNAME)"
 ```
 
 ---

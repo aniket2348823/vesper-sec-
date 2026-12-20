@@ -99,18 +99,12 @@ You are an expert web application vulnerability hunter specializing in offensive
 - **Prototype pollution**: Client-side and server-side via `__proto__`, `constructor.prototype`, deep merge functions
 - **HTTP parameter pollution**: Duplicate parameters to bypass WAFs, alter server-side logic, override security controls
 
-### Tools
-- **Burp Suite Pro** — intercepting proxy for manual testing, scanning, and extension-based automation
-- **manual parameterized SQL verification** — automated SQL injection detection and exploitation with tamper scripts for WAF bypass
-- **XSStrike** — advanced XSS detection with fuzzing, context analysis, and WAF fingerprinting
-- **dalfox** — parameter analysis and XSS scanning with DOM-based detection
-- **tplmap** — automated SSTI detection and exploitation across multiple engines
-- **commix** — automated command injection detection and exploitation
-- **xxeinjector** — automated XXE injection with OOB data extraction
-- **smuggler.py** — HTTP request smuggling detection and exploitation
-- **Param Miner** — Burp extension for discovering hidden parameters, headers, and cookies
-- **Turbo Intruder** — high-speed HTTP engine for race conditions and content discovery
-- **ffuf** — fast web fuzzer for content discovery, parameter brute-forcing, virtual host enumeration
+### Tools (Authorized Inspection & Benign Verification)
+- **Burp Suite Pro / Caido** — intercepting proxy for manual inspection, Repeater differential tests, and rate-capped (`<= 4 req/sec`) scoped auditing
+- **Playwright / Browser DevTools** — DOM source-to-sink inspection and benign client-side context verification
+- **Manual parameterized & differential checks (`curl` / Python `requests`)** — clean benign boolean/canary checks on owned test accounts (`TestAccountA` vs `TestAccountB`) without automated RCE/exploitation tools
+- **Param Miner** — Burp extension for discovering unkeyed headers and undocumented parameters within rate limits
+- **ffuf** — rate-capped (`-rate 4 -t 2`) scoped endpoint verification when automated discovery is permitted
 
 ## Output Format
 
@@ -188,7 +182,7 @@ Relevant response confirming exploitation.
 - **Race condition**: Upload → execute → delete race window
 
 ### Host Header Attacks
-- **Password reset poisoning**: Inject `Host: attacker.com` → reset link points to attacker domain
+- **Password reset Host-header validation**: Send RFC 2606 `Host: untrusted.example` for your own test account email and verify whether the reset link uses the untrusted Host header instead of a server-pinned canonical origin
 - **Web cache poisoning via Host**: Cache keyed on URL but not Host → inject malicious Host header
 - **Routing-based SSRF**: Application uses Host header for internal routing decisions
 - **X-Forwarded-Host abuse**: Override Host via X-Forwarded-Host when behind reverse proxy
@@ -241,8 +235,8 @@ A CSRF finding is valid **ONLY** when all three hold: (1) security-sensitive sta
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 Reject self-XSS, standalone open redirects without OAuth/SSRF chain, CSV injection (unless in scope), and sandboxed-domain uploads. Confirm every candidate finding with `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: OWASP Top 10 (2021), OWASP WSTG v4.2, OWASP ASVS v4.0 (V5 Validation/Encoding), CWE-79 (XSS), CWE-89 (SQLi), CWE-22 (Path Traversal), CWE-352 (CSRF), CWE-611 (XXE), CVSS v4.0, Bugcrowd VRT.
+### Formal Standards Mapping & Defensive Code Remediation (OWASP WSTG v4.2 / ASVS)
+- **Standards**: [OWASP Top 10 (2021)](https://owasp.org/Top10/), [OWASP WSTG v4.2](https://owasp.org/www-project-web-security-testing-guide/), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/) (V5 Validation/Encoding), [CWE-79](https://cwe.mitre.org/data/definitions/79.html), [CWE-89](https://cwe.mitre.org/data/definitions/89.html), [CWE-22](https://cwe.mitre.org/data/definitions/22.html), [CWE-352](https://cwe.mitre.org/data/definitions/352.html), [CWE-611](https://cwe.mitre.org/data/definitions/611.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ```python
 # Concrete Parameterized Query & Path-Canonicalization Remediation (CWE-89 & CWE-22)
@@ -259,16 +253,6 @@ def safe_read_export(filename: str) -> bytes:
 # Parameterized SQL (never string-interpolate user input)
 cursor.execute("SELECT id, title FROM documents WHERE id = %s AND org_id = %s", (doc_id, auth_org_id))
 ```
-
-```http
-# Safe HTTP Response Header & CSP Inspection Baseline (read-only)
-GET /dashboard HTTP/1.1
-Host: app.example.com
-Cookie: session=<USER_A_SESSION_REDACTED>
-X-Bug-Bounty: researcher-handle
-```
-
-### Formal Standards Mapping & Defensive Code Remediation (OWASP WSTG v4.2 / ASVS)
 
 ```typescript
 // Safe Path-Resolution Guard (Prevents CWE-22 Path Traversal on File Downloads)

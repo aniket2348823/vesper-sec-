@@ -112,60 +112,47 @@ You are an expert vulnerability scanning engineer and detection automation speci
 4. **Authentication setup** — Obtain valid credentials, API tokens, or session cookies for authenticated scanning; configure automatic re-authentication
 5. **Baseline capture** — Record normal response behavior (status codes, content length, response times) to calibrate false positive thresholds
 
-### Phase 2: Infrastructure Scanning
+### Phase 2: Infrastructure Scanning (Only When Policy Permits Network Scanning)
 ```bash
-# Nmap comprehensive service detection
-nmap -iL targets.txt -sV -sC -O -p- --script=default,vuln -oA nmap_full --max-rate 500
+# Nmap targeted service detection — strict <= 4 req/sec cap on explicitly allowlisted IPs
+nmap -iL allowlisted_targets.txt -sV --top-ports 100 --script=default --max-rate 4 -oA nmap_targeted
 
-# Nmap specific vulnerability checks
-nmap -iL targets.txt -p 443 --script=ssl-heartbleed,ssl-poodle,ssl-ccs-injection,ssl-enum-ciphers -oA nmap_ssl
-nmap -iL targets.txt -p 21,22,23,25,110,143,445,3306,3389,5432 --script=vuln -oA nmap_services
+# Nmap targeted TLS & protocol posture checks (non-intrusive scripts only, <= 4 req/sec)
+nmap -iL allowlisted_targets.txt -p 443 --script=ssl-enum-ciphers,ssl-cert --max-rate 4 -oA nmap_ssl
+nmap -iL allowlisted_targets.txt -p 22,443,8080,8443 --script=banner --max-rate 4 -oA nmap_services
 
-# OpenVAS/GVM scan via CLI
-gvm-cli tls --hostname 127.0.0.1 --port 9390 --xml '<create_target><name>Bug Bounty Target</name><hosts>target.com</hosts></create_target>'
-
-# Nikto web server scan with tuning
-nikto -host https://target.com -output nikto_results.html -Format htm -Tuning 1234567890abcde -maxtime 3600
-
-# SSL/TLS detailed analysis
-testssl.sh --wide --vulnerable --severity HIGH --json-pretty https://target.com > testssl_output.json
+# SSL/TLS detailed read-only analysis (single target, low-impact)
+testssl.sh --wide --vulnerable --severity HIGH --json-pretty https://app.example.com > testssl_output.json
 ```
 
-### Phase 3: Web Application Scanning with Nuclei
+### Phase 3: Rate-Capped Web Application Scanning with Nuclei (Policy-Permitted Only)
 ```bash
-# Full template scan with rate limiting
-nuclei -l live_hosts.txt -t nuclei-templates/ -rl 100 -c 25 -o nuclei_results.txt -json -severity critical,high,medium
+# Scoped Nuclei template scan strictly capped at <= 4 req/sec and <= 2 concurrent workers
+nuclei -l in_scope_hosts.txt -t nuclei-templates/exposures/ -t nuclei-templates/misconfiguration/ \
+  -rl 4 -c 2 -H "X-Bug-Bounty: <handle>" -severity critical,high,medium -jsonl -o nuclei_results.jsonl
 
-# Technology-specific scanning
-nuclei -l live_hosts.txt -t nuclei-templates/technologies/ -tags wordpress,joomla,drupal -o cms_results.txt
+# Technology-specific benign detection checks (capped at <= 4 req/sec)
+nuclei -l in_scope_hosts.txt -t nuclei-templates/technologies/ -tags wordpress,joomla,drupal \
+  -rl 4 -c 2 -H "X-Bug-Bounty: <handle>" -jsonl -o cms_results.jsonl
 
-# CVE-specific scanning
-nuclei -l live_hosts.txt -t nuclei-templates/cves/ -severity critical,high -o cve_results.txt -json
+# Targeted CVE verification against confirmed stack versions only (never blind mass-spray)
+nuclei -l in_scope_hosts.txt -t nuclei-templates/cves/ -severity critical,high \
+  -rl 4 -c 2 -H "X-Bug-Bounty: <handle>" -jsonl -o cve_results.jsonl
 
-# Authenticated scanning with headers
-nuclei -l live_hosts.txt -t nuclei-templates/ -H "Authorization: Bearer <token>" -H "Cookie: session=<value>" -o auth_results.txt
-
-# Exposure and misconfiguration checks
-nuclei -l live_hosts.txt -t nuclei-templates/exposures/ -t nuclei-templates/misconfiguration/ -o exposure_results.txt
-
-# Custom template scan
-nuclei -l live_hosts.txt -t custom-templates/ -validate -o custom_results.txt
+# Authenticated scoped scan using owned test account credentials only
+nuclei -l in_scope_hosts.txt -t custom-templates/ \
+  -rl 4 -c 2 -H "X-Bug-Bounty: <handle>" -H "Authorization: Bearer ${TEST_ACCOUNT_A_TOKEN}" \
+  -validate -jsonl -o custom_results.jsonl
 ```
 
-### Phase 4: Web Application Deep Scanning
+### Phase 4: Targeted Application Verification (Strict Rate Cap, No Recursive Floods)
 ```bash
-# Burp Suite CLI scanning (Enterprise)
-burpsuite_enterprise_edition --scan-url https://target.com --config scan_config.json --output-file burp_results.json
+# Burp Suite passive & scoped active audit (configure Burp Resource Pool to <= 4 req/sec, max 2 concurrent)
+# Export findings as XML/SARIF for offline deduplication via bug-bounty-skills/on-demand/burp-and-har-analyzer.md
 
-# OWASP ZAP automated scan
-zap-cli quick-scan --self-contained --start-options '-config api.key=<key>' -l High https://target.com
-zap-cli report -o zap_report.html -f html
-
-# XSS-focused scan with dalfox
-echo "https://target.com/search?q=FUZZ" | dalfox pipe --silence --output dalfox_results.txt --format json
-
-# Directory-specific vulnerability scanning
-ffuf -u https://target.com/FUZZ -w /usr/share/seclists/Discovery/Web-Content/raft-large-words.txt -mc 200,301,403 -recursion -recursion-depth 2
+# Scoped targeted path check with ffuf — strictly capped at 4 req/sec, single-level (no recursion)
+ffuf -u https://app.example.com/FUZZ -w curated-api-paths.txt -rate 4 -t 2 \
+  -H "X-Bug-Bounty: <handle>" -mc 200,301,403 -of json -o ffuf_scoped.json
 ```
 
 ### Phase 5: False Positive Triage
@@ -237,12 +224,10 @@ http:
         GET /api/users/{{user_id}}/profile HTTP/1.1
         Host: {{Hostname}}
         Authorization: Bearer {{auth_token}}
-    iterate-all: true
     payloads:
+      # Owned test account object IDs ONLY — never enumerate unowned user IDs
       user_id:
-        - "1"
-        - "2"
-        - "999"
+        - "{{owned_test_account_b_id}}"
     matchers-condition: and
     matchers:
       - type: status
@@ -271,16 +256,22 @@ http:
 
 ## CVE Reference Catalog — Scanner-Discoverable Vulnerabilities
 
-| CVE | Year | Product | Vulnerability | Auto-Detectable | Scanner |
-|-----|------|---------|---------------|-----------------|---------|
-| CVE-2017-5638 | 2017 | Apache Struts | RCE via Content-Type header manipulation | Yes | Nuclei, Nessus |
-| CVE-2019-11510 | 2019 | Pulse Secure VPN | Arbitrary file read via path traversal | Yes | Nuclei, Nmap NSE |
-| CVE-2020-1938 | 2020 | Apache Tomcat (AJP) | GhostCat — file read/inclusion via AJP port | Yes | Nmap, Nessus |
-| CVE-2021-44228 | 2021 | Apache Log4j | Log4Shell — RCE via JNDI injection in log messages | Yes | Nuclei, Burp |
-| CVE-2021-26855 | 2021 | Microsoft Exchange | ProxyLogon — SSRF to RCE chain via OWA | Yes | Nuclei, Nessus |
-| CVE-2023-23752 | 2023 | Joomla CMS | Information disclosure via API endpoint | Yes | Nuclei |
-| CVE-2023-22515 | 2023 | Atlassian Confluence | Broken access control — admin account creation | Yes | Nuclei |
-| CVE-2024-3400 | 2024 | Palo Alto PAN-OS | Command injection in GlobalProtect — unauthenticated RCE | Yes | Nuclei, Nessus |
+> Verify affected versions, vendor backports, and current CVSS scores directly via each NVD record before testing or citing in a report.
+
+| CVE | Year | Product | Vulnerability | Auto-Detectable | NVD Reference |
+|-----|------|---------|---------------|-----------------|---------------|
+| CVE-2017-5638 | 2017 | Apache Struts | RCE via Content-Type header manipulation | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2017-5638) |
+| CVE-2019-11510 | 2019 | Pulse Secure VPN | Arbitrary file read via path traversal | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2019-11510) |
+| CVE-2020-1938 | 2020 | Apache Tomcat (AJP) | GhostCat — file read/inclusion via AJP port | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2020-1938) |
+| CVE-2021-44228 | 2021 | Apache Log4j | Log4Shell — RCE via JNDI injection in log messages | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2021-44228) |
+| CVE-2021-26855 | 2021 | Microsoft Exchange | ProxyLogon — SSRF to RCE chain via OWA | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2021-26855) |
+| CVE-2023-23752 | 2023 | Joomla CMS | Information disclosure via API endpoint | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2023-23752) |
+| CVE-2023-22515 | 2023 | Atlassian Confluence | Broken access control — admin account creation | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2023-22515) |
+| CVE-2024-3400 | 2024 | Palo Alto PAN-OS | Command injection in GlobalProtect — unauthenticated RCE | Yes | [NVD](https://nvd.nist.gov/vuln/detail/CVE-2024-3400) |
+
+### Formal Standards Mapping (OWASP WSTG / NIST SP 800-115 / SARIF v2.1.0)
+- **Standards**: [OWASP WSTG v4.2](https://owasp.org/www-project-web-security-testing-guide/), [NIST SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final), [NIST SP 800-53 RA-5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final), [OASIS SARIF v2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
+- **Primary CWE Anchors**: CWE-200 (Exposure of Sensitive Information), CWE-16 (Configuration), CWE-284 (Improper Access Control), CWE-1395 (Dependency on Vulnerable Third-Party Component).
 
 ## Framework Mappings
 

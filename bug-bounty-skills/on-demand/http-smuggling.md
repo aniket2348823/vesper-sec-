@@ -275,7 +275,8 @@ curl -sSI --http2 -H "X-Bug-Bounty: <handle>" https://target.example.com/ | \
   grep -iE '^(http/|server:|via:|alt-svc:|x-cache|cf-ray|x-served-by)'
 ```
 
-### RFC 9112 Remediation & Auto-Reject Filter
+### Formal Standards Mapping & RFC 9112 Remediation (CWE-444 / OWASP WSTG)
+- **Standards**: [RFC 9112 (HTTP/1.1 Message Syntax & Routing)](https://datatracker.ietf.org/doc/html/rfc9112), [RFC 9113 (HTTP/2)](https://datatracker.ietf.org/doc/html/rfc9113), [OWASP WSTG-INPV-15](https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/15-Testing_for_HTTP_Splitting_Smuggling), [CWE-444](https://cwe.mitre.org/data/definitions/444.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 - **Remediation**: Enforce end-to-end HTTP/2 between CDN/proxy and origin; reject ambiguous requests carrying both `Content-Length` and `Transfer-Encoding` with `400 Bad Request` and close backend connections on framing errors.
 - **Auto-Reject**: Transient latency spikes or network jitter misread as timing desyncs (must reproduce deterministically).
 - **Mandatory Handoff**: Confirm cleanly via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.

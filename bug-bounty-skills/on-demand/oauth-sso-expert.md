@@ -19,11 +19,11 @@ You are an elite authentication and authorization protocol specialist with deep 
 ### OAuth 2.0 Authorization Code Flow Attacks
 
 #### Redirect URI Manipulation
-- **Open redirect in redirect_uri**: If the authorization server doesn't strictly validate redirect_uri, append `/../attacker.com` or use subdomain matching bypass
-- **Path traversal**: `redirect_uri=https://legitimate.com/../attacker.com`
-- **Fragment injection**: `redirect_uri=https://legitimate.com/callback#@attacker.com`
-- **Parameter pollution**: `redirect_uri=https://legitimate.com/callback&redirect_uri=https://attacker.com`
-- **Subdomain bypass**: If validation checks `*.legitimate.com`, use `legitimate.com.attacker.com`
+- **Open redirect in `redirect_uri`**: If the authorization server doesn't strictly validate `redirect_uri`, test path traversal or subdomain matching bypasses using RFC 2606 `untrusted.example` on an owned test account
+- **Path traversal**: `redirect_uri=https://legitimate.example/../untrusted.example`
+- **Fragment injection**: `redirect_uri=https://legitimate.example/callback#@untrusted.example`
+- **Parameter pollution**: `redirect_uri=https://legitimate.example/callback&redirect_uri=https://untrusted.example`
+- **Subdomain bypass**: If validation checks `*.legitimate.example`, test `legitimate.example.untrusted.example`
 - **URL encoding bypass**: Double-encode dots, slashes — `redirect_uri=https://legitimate%2Ecom%2Fattacker`
 - **Localhost bypass**: `redirect_uri=http://localhost` or `http://127.0.0.1` may be whitelisted
 - **Scheme confusion**: `redirect_uri=https://legitimate.com` when `http://` is also allowed
@@ -226,17 +226,26 @@ curl -sSI -H "X-Bug-Bounty: <handle>" "https://auth.example.com/oauth/authorize?
 ### Auto-Reject Informative Filter & Mandatory `fp-check` Handoff
 Reject missing `state` on non-authenticated public flows or theoretical PKCE absence when no code-interception vector exists. Confirm cross-account impact on owned test accounts via `bug-bounty-skills/core/poc-validator.md` (`fp-check`) before `bug-bounty-skills/core/report-generator.md`.
 
-### Formal Standards & Concrete Remediation Patterns
-- **Standards**: RFC 6749 (OAuth 2.0), RFC 7636 (PKCE), RFC 9700 (OAuth 2.0 Security Best Current Practice), OpenID Connect Core 1.0, OASIS SAML 2.0, OWASP ASVS V2/V3, CWE-601, CWE-352, CWE-347, CVSS v4.0.
+### Formal Standards Mapping & Defensive OAuth/PKCE Remediation (RFC 9700 / OWASP ASVS)
+- **Standards**: [RFC 6749 (OAuth 2.0)](https://datatracker.ietf.org/doc/html/rfc6749), [RFC 7636 (PKCE)](https://datatracker.ietf.org/doc/html/rfc7636), [RFC 9700 (OAuth 2.0 Security BCP)](https://datatracker.ietf.org/doc/html/rfc9700), [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html), [OWASP ASVS v4.0](https://owasp.org/www-project-application-security-verification-standard/), [CWE-601](https://cwe.mitre.org/data/definitions/601.html), [CWE-352](https://cwe.mitre.org/data/definitions/352.html), [CWE-347](https://cwe.mitre.org/data/definitions/347.html), [FIRST CVSS v4.0](https://www.first.org/cvss/v4.0/specification-document).
 
 ```typescript
-// Concrete OAuth 2.1 Callback State + PKCE + Exact Redirect URI Validator (RFC 9700)
+// Concrete OAuth 2.1 Callback State + PKCE S256 + Exact Redirect URI Validator (RFC 9700)
 import crypto from "node:crypto";
 
 const REGISTERED_CALLBACKS = new Set(["https://app.example.com/auth/callback"]);
 
+export function isExactRegisteredRedirect(requested: string, allowlist = REGISTERED_CALLBACKS): boolean {
+  return allowlist.has(requested); // Strictly byte-for-byte; never startsWith() or regex!
+}
+
+export function verifyPkceS256(codeVerifier: string, storedChallenge: string): boolean {
+  const computed = crypto.createHash("sha256").update(codeVerifier).digest("base64url");
+  return crypto.timingSafeEqual(Buffer.from(computed), Buffer.from(storedChallenge));
+}
+
 export function validateOAuthCallback(redirectUri: string, state: string, expectedState: string) {
-  if (!REGISTERED_CALLBACKS.has(redirectUri)) throw new Error("Unregistered redirect_uri");
+  if (!isExactRegisteredRedirect(redirectUri)) throw new Error("Unregistered redirect_uri");
   const a = Buffer.from(state, "utf8");
   const b = Buffer.from(expectedState, "utf8");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new Error("Invalid OAuth state");
@@ -247,22 +256,6 @@ export function validateOAuthCallback(redirectUri: string, state: string, expect
 <!-- SAML 2.0 Defensive Verification Checklist (enforce in IdP/SP library config) -->
 <!-- 1. wantAssertionsSigned="true"  2. strict="true"  3. exact AudienceRestriction & Recipient -->
 <!-- 4. Reject unsigned assertions & bind IdP issuer strictly to verified tenant email domains -->
-```
-
-### Formal Standards Mapping & Defensive OAuth/PKCE Remediation (RFC 9700 / OWASP ASVS)
-
-```typescript
-// Strict OAuth 2.0 Callback Verification (Exact redirect_uri + Single-Use State + PKCE S256)
-import crypto from "node:crypto";
-
-export function verifyPkceS256(codeVerifier: string, storedChallenge: string): boolean {
-  const computed = crypto.createHash("sha256").update(codeVerifier).digest("base64url");
-  return crypto.timingSafeEqual(Buffer.from(computed), Buffer.from(storedChallenge));
-}
-
-export function isExactRegisteredRedirect(requested: string, registeredAllowlist: Set<string>): boolean {
-  return registeredAllowlist.has(requested); // Strictly byte-for-byte; never startsWith() or regex!
-}
 ```
 
 ```python
