@@ -1,0 +1,24 @@
+{
+  "name": "vesper-sec",
+  "displayName": "VesperSec — Universal Authorized Bug-Bounty & AppSec Suite",
+  "version": "1.0.0",
+  "description": "46 verified authorized bug-bounty, AppSec, VRP-triage, defensive-hardening, and hard-boundary governance guides with a 5-gate fp-check workflow and least-privilege primary agent.",
+  "author": {
+    "name": "aniket2348823",
+    "url": "https://github.com/aniket2348823/vesper-sec-"
+  },
+  "homepage": "https://github.com/aniket2348823/vesper-sec-",
+  "repository": "https://github.com/aniket2348823/vesper-sec-",
+  "license": "MIT",
+  "keywords": [
+    "bug-bounty",
+    "appsec",
+    "security",
+    "fp-check",
+    "cvss",
+    "owasp",
+    "vrp"
+  ],
+  "skills": "./skills",
+  "agents": "./agents"
+}

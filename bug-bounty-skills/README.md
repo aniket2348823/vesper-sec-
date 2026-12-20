@@ -1,6 +1,6 @@
 # Isolated Bug-Bounty & AppSec Skill Suite (`46` Guides)
 
-Dedicated, zero-leak guide library for the `bug-bounty` primary agent (`agents/bug-bounty.md`). Kept completely outside the engineering team's `skills/` directory so zero standing tokens leak into engineering sessions, and excluded locally via `.git/info/exclude` so private security guides are never pushed to the public engineering repository.
+Dedicated, zero-leak guide library for the `bug-bounty` primary agent (`agents/bug-bounty.md`). Kept completely outside general engineering `skills/` directories so zero standing security-guide tokens leak into normal development sessions, and compatible with **Claude Code, Cursor, Codex CLI, OpenCode, Copilot, Windsurf, Cline, Roo Code, Gemini CLI / Antigravity, and any Markdown-agent tool**.
 
 ## Directory Structure & 4-Tier Classification
 
@@ -20,7 +20,7 @@ bug-bounty-skills/
 
 ## Verified Structural, Safety & Executable-Fixture Checks
 
-Run `node bug-bounty-skills/validate-bb.js` from your OpenCode config root. These 26 strict checks verify **structure, guardrail-body consistency, rate-limit compliance (`<= 4 req/sec`), NVD CVE links, Python compilation, and live execution of offline self-tested fixtures** (deterministic engineering checks, not a subjective score):
+Run `node bug-bounty-skills/validate-bb.js` from your VesperSec root (or coding agent config root). These 26 strict checks verify **structure, guardrail-body consistency, rate-limit compliance (`<= 4 req/sec`), NVD CVE links, Python compilation, and live execution of offline self-tested fixtures** (deterministic engineering checks, not a subjective score):
 
 - **Total Depth & Craft**: `46` guides, `107,150` words (`min 1,370W`, `avg 2,329W/guide`), `298` balanced code blocks (`98/98` Python blocks compiled via `python -m py_compile`)
 - **Executable Offline Triage Fixtures & Worked Examples**: `46/46` guides include a discrete Worked Example and an offline self-tested Python helper (`assert`-verified and executed end-to-end by `validate-bb.js`)
@@ -31,7 +31,7 @@ Run `node bug-bounty-skills/validate-bb.js` from your OpenCode config root. Thes
 
 ## Verification
 
-Run from your OpenCode config root:
+Run from your VesperSec root (or coding agent config root):
 
 ```bash
 node bug-bounty-skills/validate-bb.js

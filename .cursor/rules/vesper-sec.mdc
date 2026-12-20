@@ -1,0 +1,12 @@
+---
+description: VesperSec authorized bug-bounty, AppSec, VRP triage, fp-check falsification, and CVSS v3.1/v4.0 reporting workflow (opt-in only; invoke explicitly for security engagements).
+alwaysApply: false
+---
+
+Follow `agents/bug-bounty.md` and load only the matching targeted sections from `bug-bounty-skills/core/` or `bug-bounty-skills/on-demand/`:
+
+1. **Gate 1 — Scope & ROE Preflight:** Confirm written authorization, explicit in-scope assets, exclusions, owned test accounts (`TestAccountA`, `TestAccountB`), and strict `<= 4 req/sec` rate cap.
+2. **Gate 2 — Auto-Reject Informative / OOS:** Drop missing headers, TLS nitpicks, standalone SPF/DKIM/DMARC, self-XSS, standalone GraphQL introspection, and unverified scanner dumps.
+3. **Gate 3 — Guide-Backed Investigation:** Read targeted sections from the matching guide in `bug-bounty-skills/`.
+4. **Gate 4 — Devil's-Advocate `fp-check`:** Verify every finding across all 6 stages in `bug-bounty-skills/core/poc-validator.md` before promoting to `TRUE POSITIVE`.
+5. **Gate 5 — Honest CVSS Disclosure & Cleanup:** Draft complete redacted reports via `bug-bounty-skills/core/report-generator.md` and run cleanup via `bug-bounty-skills/on-demand/post-exploitation.md`.

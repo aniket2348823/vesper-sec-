@@ -1,0 +1,31 @@
+{
+  "name": "vesper-sec",
+  "version": "1.0.0",
+  "description": "Universal authorized bug-bounty, AppSec, VRP-triage, defensive-hardening, and hard-boundary governance suite (46 verified guides + least-privilege primary agent) for Claude Code, Cursor, Codex CLI, OpenCode, Copilot, Windsurf, Cline, Roo Code, and Gemini CLI.",
+  "license": "MIT",
+  "bin": {
+    "vesper-sec": "./bin/install.js"
+  },
+  "keywords": [
+    "bug-bounty",
+    "appsec",
+    "security-audit",
+    "agent-skills",
+    "claude-code",
+    "cursor",
+    "codex",
+    "opencode",
+    "github-copilot",
+    "windsurf",
+    "gemini-cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aniket2348823/vesper-sec-.git"
+  },
+  "scripts": {
+    "validate": "node bug-bounty-skills/validate-bb.js",
+    "test": "node bug-bounty-skills/validate-bb.js",
+    "install:target": "node bin/install.js"
+  }
+}

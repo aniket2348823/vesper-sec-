@@ -1,0 +1,17 @@
+{
+  "name": "vesper-sec",
+  "version": "1.0.0",
+  "description": "VesperSec universal authorized bug-bounty & AppSec plugin marketplace.",
+  "owner": {
+    "name": "aniket2348823",
+    "url": "https://github.com/aniket2348823/vesper-sec-"
+  },
+  "plugins": [
+    {
+      "name": "vesper-sec",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "46 verified authorized AppSec, bug-bounty, VRP-triage, defensive-hardening, and governance guides with 5-gate fp-check workflow."
+    }
+  ]
+}
