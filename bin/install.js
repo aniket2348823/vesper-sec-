@@ -242,9 +242,17 @@ function printList() {
   }
 }
 
+function isSubPath(parent, child) {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 function copyDirSync(src, dst, { dryRun } = {}) {
   let count = 0;
   if (!fs.existsSync(src)) return count;
+  if (isSubPath(src, dst)) {
+    throw new Error(`Refusing to copy directory into itself: ${src} -> ${dst}`);
+  }
   if (!dryRun) fs.mkdirSync(dst, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     if (entry.name === '.git' || entry.name === 'node_modules') continue;
@@ -285,7 +293,13 @@ function main() {
   console.log(`${tag}VesperSec -> ${spec.label} (scope=${scope})`);
   console.log(`${tag}Destination root: ${plan.root}`);
 
+  const sameRoot = path.resolve(plan.root) === path.resolve(SRC_ROOT);
+
   if (opts.uninstall) {
+    if (sameRoot) {
+      console.error(`Refusing to --uninstall inside the source repository itself (${SRC_ROOT}). Pass --dest <target-dir>.`);
+      process.exit(1);
+    }
     for (const f of [plan.agentFile, plan.cursorRule].filter(Boolean)) {
       if (fs.existsSync(f)) {
         if (!opts.dryRun) fs.unlinkSync(f);
@@ -301,8 +315,6 @@ function main() {
     console.log(`${tag}VesperSec uninstall complete.`);
     process.exit(0);
   }
-
-  const sameRoot = path.resolve(plan.root) === path.resolve(SRC_ROOT);
   if (!sameRoot) {
     // 1. Primary least-privilege bug-bounty agent
     if (!opts.dryRun) {

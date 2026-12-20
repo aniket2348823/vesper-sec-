@@ -21,6 +21,15 @@ const agentPath = AGENT_CANDIDATES.find(p => fs.existsSync(p)) || AGENT_CANDIDAT
 const readmePath = path.join(bbRoot, 'README.md');
 const skillsDir = path.join(cfg, 'skills');
 
+// Cross-platform Python resolver (Linux/macOS often ship python3 without python)
+const PYTHON = (() => {
+  const order = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
+  for (const bin of order) {
+    if (spawnSync(bin, ['--version'], { encoding: 'utf8' }).status === 0) return bin;
+  }
+  return 'python3';
+})();
+
 let passed = 0;
 let failed = 0;
 
@@ -208,7 +217,7 @@ try {
             totalPyBlocks++;
             const pyFile = path.join(tmpDir, `${rel.replace(/[\\/]/g, '_')}__${totalPyBlocks}.py`);
             fs.writeFileSync(pyFile, fenceBuf.join('\n') + '\n', 'utf8');
-            const res = spawnSync('python', ['-m', 'py_compile', pyFile], { encoding: 'utf8' });
+            const res = spawnSync(PYTHON, ['-m', 'py_compile', pyFile], { encoding: 'utf8' });
             if (res.status !== 0) {
               pyFailures.push(`${rel}#py${totalPyBlocks}: ${(res.stderr || res.stdout || '').trim().split(/\r?\n/)[0]}`);
             } else {
@@ -217,7 +226,7 @@ try {
               if (isOfflineSelfTest) {
                 fileSelfTests++;
                 totalSelfTestsRun++;
-                const execRes = spawnSync('python', [pyFile], { encoding: 'utf8', timeout: 5000 });
+                const execRes = spawnSync(PYTHON, [pyFile], { encoding: 'utf8', timeout: 5000 });
                 if (execRes.status !== 0) {
                   selfTestFailures.push(`${rel}#py${totalPyBlocks}: ${(execRes.stderr || execRes.stdout || 'timeout').trim().split(/\r?\n/).slice(-1)[0]}`);
                 }
