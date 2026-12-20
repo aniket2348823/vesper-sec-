@@ -8,11 +8,12 @@ Designed with **strict opt-in isolation** so the 46 deep security guides never b
 
 ## Install in Any Coding Setup
 
-### 1. Open Agent Skills (Works Across 15+ Tools via `skills.sh`)
+### 1. Full Universal Install (Recommended — Installs Agent + 46 Guides + Opt-In Router)
 ```bash
-npx skills add aniket2348823/vesper-sec-
+# Pick any of 11 targets: claude, cursor, codex, copilot, windsurf, cline, roo, gemini, antigravity, opencode, generic
+npx github:aniket2348823/vesper-sec- --target claude
 ```
-*(Installs the lean ~45-token opt-in router skill `skills/vesper-sec/SKILL.md` so standing engineering sessions stay bloat-free while loading targeted guides on demand from `bug-bounty-skills/`.)*
+*(Optional lightweight router-only install via `skills.sh`: `npx skills add aniket2348823/vesper-sec-` — installs the ~45-token `skills/vesper-sec/SKILL.md` router; pair with the full command above to download the 46 local guides in `bug-bounty-skills/`.)*
 
 ### 2. Native Harness Plugin / Extension Installs
 | Coding Setup | Native 1-Command Install |

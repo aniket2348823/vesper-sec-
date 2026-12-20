@@ -8,7 +8,16 @@ const { spawnSync } = require('child_process');
 
 const cfg = path.resolve(__dirname, '..');
 const bbRoot = __dirname;
-const agentPath = path.join(cfg, 'agents', 'bug-bounty.md');
+const AGENT_CANDIDATES = [
+  path.join(cfg, 'agents', 'bug-bounty.md'),
+  path.join(cfg, '.claude', 'agents', 'bug-bounty.md'),
+  path.join(cfg, '.cursor', 'agents', 'bug-bounty.md'),
+  path.join(cfg, '.github', 'agents', 'bug-bounty.md'),
+  path.join(cfg, '.windsurf', 'agents', 'bug-bounty.md'),
+  path.join(cfg, '.clinerules', 'vesper-sec-agent.md'),
+  path.join(cfg, '.roo', 'agents', 'bug-bounty.md'),
+];
+const agentPath = AGENT_CANDIDATES.find(p => fs.existsSync(p)) || AGENT_CANDIDATES[0];
 const readmePath = path.join(bbRoot, 'README.md');
 const skillsDir = path.join(cfg, 'skills');
 

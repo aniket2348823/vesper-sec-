@@ -19,7 +19,17 @@ const TARGETS = {
     label: 'Claude Code',
     defaultScope: 'global',
     resolve(scope, dest) {
-      const root = dest || (scope === 'global' ? path.join(os.homedir(), '.claude') : path.join(process.cwd(), '.claude'));
+      if (scope === 'project') {
+        const base = dest || process.cwd();
+        const claudeDir = path.join(base, '.claude');
+        return {
+          root: base,
+          agentFile: path.join(claudeDir, 'agents', 'bug-bounty.md'),
+          guidesDir: path.join(base, 'bug-bounty-skills'),
+          routerSkillDir: path.join(claudeDir, 'skills', 'vesper-sec'),
+        };
+      }
+      const root = dest || path.join(os.homedir(), '.claude');
       return {
         root,
         agentFile: path.join(root, 'agents', 'bug-bounty.md'),
@@ -182,16 +192,27 @@ function parseArgs(argv) {
     list: false,
     help: false,
   };
+  function takeValue(flag, idx) {
+    const val = argv[idx];
+    if (!val || val.startsWith('-')) {
+      console.error(`Missing value for ${flag}.`);
+      process.exit(1);
+    }
+    return val;
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--target' || a === '-t') opts.target = (argv[++i] || '').toLowerCase();
-    else if (a === '--scope' || a === '-s') opts.scope = (argv[++i] || '').toLowerCase();
-    else if (a === '--dest' || a === '-d') opts.dest = argv[i + 1] ? path.resolve(argv[++i]) : null;
+    if (a === '--target' || a === '-t') opts.target = takeValue(a, ++i).toLowerCase();
+    else if (a === '--scope' || a === '-s') opts.scope = takeValue(a, ++i).toLowerCase();
+    else if (a === '--dest' || a === '-d') opts.dest = path.resolve(takeValue(a, ++i));
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--uninstall') opts.uninstall = true;
     else if (a === '--list') opts.list = true;
     else if (a === '--help' || a === '-h') opts.help = true;
-    else if (!a.startsWith('-') && !opts.target) opts.target = a.toLowerCase();
+    else if (a.startsWith('-')) {
+      console.error(`Unknown option: "${a}". Run with --help for usage.`);
+      process.exit(1);
+    } else if (!opts.target) opts.target = a.toLowerCase();
   }
   return opts;
 }
