@@ -223,7 +223,7 @@ vesper-sec/
 
 ## License
 
-Licensed under the **MIT License**. Copyright © 2026 VesperSec.
+Licensed under the **[MIT License](LICENSE)**. Copyright © 2026 VesperSec.
 
 ---
 
